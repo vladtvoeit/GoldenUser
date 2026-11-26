@@ -39,7 +39,8 @@ irm https://tvoe.it/gu | iex
 Загрузчик (`run.ps1`, на сайте он лежит как `tvoe.it/gu/index.html` в репозитории `tvoeit-brand`):
 поднимает права, если их нет; скачивает `GoldenUser.ps1` строго версии из `$Version` с GitHub;
 сверяет SHA256 и при несовпадении ничего не запускает; кладёт файл в `C:\Program Files\GoldenUser\`
-(обычные пользователи туда писать не могут) и запускает окно GoldenUser. Эталоны и журналы — как обычно,
+(обычные пользователи туда писать не могут), создаёт ярлык **GoldenUser** на рабочем столе администратора
+(не на общем — у `user` его не будет) и запускает окно GoldenUser. Эталоны и журналы — как обычно,
 в `C:\Golden`. Пишите ссылку именно с `https://`: без него PowerShell сначала идёт по незащищённому `http`.
 
 На старой Windows 10, если ругается на TLS/SSL:
@@ -48,8 +49,10 @@ irm https://tvoe.it/gu | iex
 [Net.ServicePointManager]::SecurityProtocol = 'Tls12'; irm https://tvoe.it/gu | iex
 ```
 
-Без интернета уже скачанную версию можно запустить так:
-`powershell -ExecutionPolicy Bypass -STA -File "C:\Program Files\GoldenUser\GoldenUser.ps1"`.
+Дальше программу можно запускать ярлыком **GoldenUser** с рабочего стола — без интернета, сразу с запросом
+прав администратора, без окна консоли. Ярлык запускает уже скачанную версию; чтобы обновиться,
+снова выполните `irm https://tvoe.it/gu | iex` (ярлык перезапишется).
+Без ярлыка: `powershell -ExecutionPolicy Bypass -STA -File "C:\Program Files\GoldenUser\GoldenUser.ps1"`.
 
 Выпуск новой версии: закоммитить `GoldenUser.ps1`, поставить метку (`git tag v1.1 && git push origin v1.1`),
 в `run.ps1` поменять `$Version` и `$Sha256` (`shasum -a 256 GoldenUser.ps1`), закоммитить и скопировать

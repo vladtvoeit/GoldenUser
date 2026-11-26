@@ -21,7 +21,10 @@
 param(
     [string]$User       = 'user',
     [string]$GoldenRoot = 'C:\Golden',
-    [string]$BackupRoot = 'C:\Backups'
+    [string]$BackupRoot = 'C:\Backups',
+    # Ярлык на рабочем столе передаёт этот ключ: консоль прячется, когда окно программы уже открыто.
+    # Ошибка до появления окна остаётся видна в консоли.
+    [switch]$HideConsole
 )
 
 Add-Type -AssemblyName System.Windows.Forms
@@ -38,7 +41,9 @@ $Script:ExcludeFiles = @('*.tmp', '~$*')
 $Script:IsAdmin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
 if (-not $Script:IsAdmin) {
     if ($PSCommandPath) {
-        Start-Process powershell.exe -Verb RunAs -ArgumentList "-NoProfile -ExecutionPolicy Bypass -STA -File `"$PSCommandPath`" -User `"$User`" -GoldenRoot `"$GoldenRoot`" -BackupRoot `"$BackupRoot`""
+        $elevArgs = "-NoProfile -ExecutionPolicy Bypass -STA -File `"$PSCommandPath`" -User `"$User`" -GoldenRoot `"$GoldenRoot`" -BackupRoot `"$BackupRoot`""
+        if ($HideConsole) { $elevArgs += ' -HideConsole' }
+        Start-Process powershell.exe -Verb RunAs -ArgumentList $elevArgs
         exit
     }
     [System.Windows.Forms.MessageBox]::Show('Запустите программу от имени администратора.', 'GoldenUser', 'OK', 'Error') | Out-Null
@@ -863,6 +868,18 @@ $btnOpen.Add_Click({
 })
 
 $form.Add_Shown({
+    # Окно консоли за программой не нужно; прячем только по ключу, чтобы не спрятать чужую консоль
+    # (загрузчик tvoe.it/gu запускает программу в своём окне PowerShell).
+    if ($HideConsole) {
+        try {
+            Add-Type -Namespace GoldenUser -Name ConsoleWin -ErrorAction Stop -MemberDefinition @'
+[DllImport("kernel32.dll")] public static extern IntPtr GetConsoleWindow();
+[DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr hWnd, int nCmdShow);
+'@
+            $h = [GoldenUser.ConsoleWin]::GetConsoleWindow()
+            if ($h -ne [IntPtr]::Zero) { [GoldenUser.ConsoleWin]::ShowWindow($h, 0) | Out-Null }
+        } catch { }
+    }
     try {
         $p = Get-Paths; Ensure-GoldenRoot $p.GoldenRoot
         Log "GoldenUser запущен от $env:USERDOMAIN\$env:USERNAME на $env:COMPUTERNAME. Журнал: $($Script:LogFile)"
